@@ -348,6 +348,37 @@ async def test_climate_follows_room_air_control(
     assert mock_connection.for_unit(MOCK_UNIT_ID).holding[3] == 210  # unchanged
 
 
+async def test_climate_follows_combined_water_and_room_air_control(
+    hass: HomeAssistant,
+    mock_connection: MockModbusConnection,
+    mock_config_entry: MockConfigEntry,
+    patched_connection: None,
+) -> None:
+    """On combined control the room setpoint comes from the water target register."""
+    unit = mock_connection.for_unit(MOCK_UNIT_ID)
+    unit.holding[1] = 0x0202  # ControlMethod.WATER_AND_ROOM_AIR
+    unit.holding[2] = 225
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    select = hass.states.get("select.lg_therma_v_control_method")
+    assert select.state == "water_and_room_air"
+    state = hass.states.get("climate.lg_therma_v_circuit_1")
+    assert state.attributes[ATTR_TEMPERATURE] == 22.5
+    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 21.4  # room temperature
+    assert state.attributes["max_temp"] == 30.0
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            CLIMATE_DOMAIN,
+            SERVICE_SET_TEMPERATURE,
+            {ATTR_ENTITY_ID: "climate.lg_therma_v_circuit_1", ATTR_TEMPERATURE: 22},
+            blocking=True,
+        )
+    assert unit.holding[2] == 225  # unchanged
+
+
 async def test_water_heater(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -436,10 +467,15 @@ async def test_number_rejects_an_out_of_range_value(
     assert mock_connection.for_unit(MOCK_UNIT_ID).holding[4] == 0x10000 - 2
 
 
+@pytest.mark.parametrize(
+    ("option", "register"), [("water_inlet", 1), ("water_and_room_air", 0x0202)]
+)
 async def test_select_control_method(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     mock_connection: MockModbusConnection,
+    option: str,
+    register: int,
 ) -> None:
     """The control method select reads and writes the enum register."""
     state = hass.states.get("select.lg_therma_v_control_method")
@@ -450,13 +486,13 @@ async def test_select_control_method(
         SERVICE_SELECT_OPTION,
         {
             ATTR_ENTITY_ID: "select.lg_therma_v_control_method",
-            ATTR_OPTION: "water_inlet",
+            ATTR_OPTION: option,
         },
         blocking=True,
     )
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    assert mock_connection.for_unit(MOCK_UNIT_ID).holding[1] == 1
+    assert mock_connection.for_unit(MOCK_UNIT_ID).holding[1] == register
 
 
 async def test_select_operation_mode_reads_and_writes_the_mode_alone(

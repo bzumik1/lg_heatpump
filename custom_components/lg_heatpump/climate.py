@@ -124,7 +124,10 @@ class LgHeatPumpClimate(LgHeatPumpSpanningEntity, ClimateEntity):
     @property
     def _on_room_air(self) -> bool:
         """Return whether the heat pump regulates on room air temperature."""
-        return self.device.controls.control_method is ControlMethod.ROOM_AIR
+        return self.device.controls.control_method in (
+            ControlMethod.ROOM_AIR,
+            ControlMethod.WATER_AND_ROOM_AIR,
+        )
 
     @property
     @override
@@ -140,7 +143,9 @@ class LgHeatPumpClimate(LgHeatPumpSpanningEntity, ClimateEntity):
     def target_temperature(self) -> float | None:
         """Return the setpoint the heat pump is aiming for."""
         controls = self.device.controls
-        if self._on_room_air:
+        # With water and room air combined the room setpoint is in the register that
+        # otherwise holds the water target, as reported in issue #56.
+        if controls.control_method is ControlMethod.ROOM_AIR:
             return controls.room_air_setpoint(self._circuit)
         return controls.target_temperature(self._circuit)
 
