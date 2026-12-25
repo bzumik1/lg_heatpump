@@ -404,6 +404,7 @@ async def test_climate_follows_room_air_both_circuits_control(
     state = hass.states.get("climate.lg_therma_v_circuit_1")
     assert state.attributes[ATTR_TEMPERATURE] == 22.5
     assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 21.4  # room temperature
+    assert state.attributes["min_temp"] == 16.0
     assert state.attributes["max_temp"] == 30.0
 
     await hass.services.async_call(
