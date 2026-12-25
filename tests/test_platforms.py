@@ -369,14 +369,24 @@ async def test_climate_follows_combined_water_and_room_air_control(
     assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 21.4  # room temperature
     assert state.attributes["max_temp"] == 30.0
 
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        SERVICE_SET_TEMPERATURE,
+        {ATTR_ENTITY_ID: "climate.lg_therma_v_circuit_1", ATTR_TEMPERATURE: 22},
+        blocking=True,
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert unit.holding[2] == 220
+    assert unit.holding[3] == 210  # unchanged
+
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             CLIMATE_DOMAIN,
             SERVICE_SET_TEMPERATURE,
-            {ATTR_ENTITY_ID: "climate.lg_therma_v_circuit_1", ATTR_TEMPERATURE: 22},
+            {ATTR_ENTITY_ID: "climate.lg_therma_v_circuit_1", ATTR_TEMPERATURE: 35},
             blocking=True,
         )
-    assert unit.holding[2] == 225  # unchanged
+    assert unit.holding[2] == 220  # unchanged
 
 
 async def test_water_heater(
