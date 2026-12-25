@@ -204,7 +204,7 @@ class LgHeatPumpClimate(LgHeatPumpSpanningEntity, ClimateEntity):
         """Write a new setpoint for this circuit."""
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
-        if self._on_room_air:
+        if self.device.controls.control_method is ControlMethod.ROOM_AIR:
             # Writing the room air setpoint is disabled until it has been tested on
             # real hardware. See issue #25
             raise ServiceValidationError(
