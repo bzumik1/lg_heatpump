@@ -145,7 +145,7 @@
         "name": "Control method",
         "state": {
           "room_air": "Room air temperature",
-          "water_and_room_air": "Water and room air temperature",
+          "room_air_both_circuits": "Room air temperature",
           "water_inlet": "Water inlet temperature",
           "water_outlet": "Water outlet temperature"
         }

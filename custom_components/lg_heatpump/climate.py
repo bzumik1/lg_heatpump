@@ -120,7 +120,7 @@ class LgHeatPumpClimate(LgHeatPumpSpanningEntity, ClimateEntity):
         """Return whether the heat pump regulates on room air temperature."""
         return self.device.controls.control_method in (
             ControlMethod.ROOM_AIR,
-            ControlMethod.WATER_AND_ROOM_AIR,
+            ControlMethod.ROOM_AIR_BOTH_CIRCUITS,
         )
 
     @property
@@ -143,8 +143,8 @@ class LgHeatPumpClimate(LgHeatPumpSpanningEntity, ClimateEntity):
     def target_temperature(self) -> float | None:
         """Return the setpoint the heat pump is aiming for."""
         controls = self.device.controls
-        # With water and room air combined the room setpoint is in the register that
-        # otherwise holds the water target, as reported in issue #56.
+        # With code 0x0202 the room setpoint is in the register that otherwise holds
+        # the water target.
         if controls.control_method is ControlMethod.ROOM_AIR:
             return controls.room_air_setpoint(self._circuit)
         return controls.target_temperature(self._circuit)
@@ -204,9 +204,13 @@ class LgHeatPumpClimate(LgHeatPumpSpanningEntity, ClimateEntity):
         """Write a new setpoint for this circuit."""
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
-        if self.device.controls.control_method is ControlMethod.ROOM_AIR:
+        control_method = self.device.controls.control_method
+        if control_method is ControlMethod.ROOM_AIR or (
+            control_method is ControlMethod.ROOM_AIR_BOTH_CIRCUITS
+            and self._circuit != 1
+        ):
             # Writing the room air setpoint is disabled until it has been tested on
-            # real hardware. See issue #25
+            # real hardware. See issue #25. Code 0x0202 is tested on circuit 1.
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="room_air_setpoint_not_supported",
